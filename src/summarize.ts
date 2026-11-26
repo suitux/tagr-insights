@@ -26,12 +26,16 @@ export interface DailySummary {
     scrobbling: number
     multiUser: number
     metadataEditing: number
+    /** Absent from summaries stored before the trash existed */
+    trash?: number
   }
   totals: {
     songs: number
     users: number
     metadataEdits7d: number
     listens7d: number
+    /** Absent from summaries stored before the trash existed */
+    deletedSongs7d?: number
   }
 }
 
@@ -62,8 +66,8 @@ export function summarizeReports(reports: InsightsReport[]): DailySummary {
     containerized: { docker: 0, bare: 0 },
     librarySizes: Object.fromEntries(LIBRARY_BINS.map(bin => [bin.label, 0])),
     fileExtensions: {},
-    features: { smartPlaylists: 0, savedFilters: 0, sharedLinks: 0, scrobbling: 0, multiUser: 0, metadataEditing: 0 },
-    totals: { songs: 0, users: 0, metadataEdits7d: 0, listens7d: 0 }
+    features: { smartPlaylists: 0, savedFilters: 0, sharedLinks: 0, scrobbling: 0, multiUser: 0, metadataEditing: 0, trash: 0 },
+    totals: { songs: 0, users: 0, metadataEdits7d: 0, listens7d: 0, deletedSongs7d: 0 }
   }
 
   for (const report of reports) {
@@ -83,11 +87,15 @@ export function summarizeReports(reports: InsightsReport[]): DailySummary {
     if (Object.values(features.scrobbleAccounts).some(accounts => accounts > 0)) summary.features.scrobbling++
     if (report.users.total > 1) summary.features.multiUser++
     if (usage7d.metadataEdits > 0) summary.features.metadataEditing++
+    // Reports stored before the field existed are read back from the database without it
+    const deletedSongs = usage7d.deletedSongs ?? 0
+    if (deletedSongs > 0) summary.features.trash = (summary.features.trash ?? 0) + 1
 
     summary.totals.songs += report.library.songs
     summary.totals.users += report.users.total
     summary.totals.metadataEdits7d += usage7d.metadataEdits
     summary.totals.listens7d += usage7d.listens
+    summary.totals.deletedSongs7d = (summary.totals.deletedSongs7d ?? 0) + deletedSongs
   }
 
   return summary

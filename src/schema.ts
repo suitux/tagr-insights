@@ -34,7 +34,9 @@ export const insightsReportSchema = z.object({
   usage7d: z.object({
     metadataEdits: count,
     editedSongs: count,
-    listens: count
+    listens: count,
+    // Added with the trash; Tagr versions without it don't send the field
+    deletedSongs: count.default(0)
   }),
   features: z.object({
     smartPlaylists: count,
