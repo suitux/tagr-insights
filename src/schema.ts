@@ -36,7 +36,9 @@ export const insightsReportSchema = z.object({
     editedSongs: count,
     listens: count,
     // Added with the trash; Tagr versions without it don't send the field
-    deletedSongs: count.default(0)
+    deletedSongs: count.default(0),
+    // Added with uploads; Tagr versions without them don't send the field
+    uploadedSongs: count.default(0)
   }),
   features: z.object({
     smartPlaylists: count,

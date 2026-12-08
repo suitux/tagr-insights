@@ -28,6 +28,8 @@ export interface DailySummary {
     metadataEditing: number
     /** Absent from summaries stored before the trash existed */
     trash?: number
+    /** Absent from summaries stored before uploads existed */
+    uploads?: number
   }
   totals: {
     songs: number
@@ -36,6 +38,8 @@ export interface DailySummary {
     listens7d: number
     /** Absent from summaries stored before the trash existed */
     deletedSongs7d?: number
+    /** Absent from summaries stored before uploads existed */
+    uploadedSongs7d?: number
   }
 }
 
@@ -66,8 +70,8 @@ export function summarizeReports(reports: InsightsReport[]): DailySummary {
     containerized: { docker: 0, bare: 0 },
     librarySizes: Object.fromEntries(LIBRARY_BINS.map(bin => [bin.label, 0])),
     fileExtensions: {},
-    features: { smartPlaylists: 0, savedFilters: 0, sharedLinks: 0, scrobbling: 0, multiUser: 0, metadataEditing: 0, trash: 0 },
-    totals: { songs: 0, users: 0, metadataEdits7d: 0, listens7d: 0, deletedSongs7d: 0 }
+    features: { smartPlaylists: 0, savedFilters: 0, sharedLinks: 0, scrobbling: 0, multiUser: 0, metadataEditing: 0, trash: 0, uploads: 0 },
+    totals: { songs: 0, users: 0, metadataEdits7d: 0, listens7d: 0, deletedSongs7d: 0, uploadedSongs7d: 0 }
   }
 
   for (const report of reports) {
@@ -90,12 +94,15 @@ export function summarizeReports(reports: InsightsReport[]): DailySummary {
     // Reports stored before the field existed are read back from the database without it
     const deletedSongs = usage7d.deletedSongs ?? 0
     if (deletedSongs > 0) summary.features.trash = (summary.features.trash ?? 0) + 1
+    const uploadedSongs = usage7d.uploadedSongs ?? 0
+    if (uploadedSongs > 0) summary.features.uploads = (summary.features.uploads ?? 0) + 1
 
     summary.totals.songs += report.library.songs
     summary.totals.users += report.users.total
     summary.totals.metadataEdits7d += usage7d.metadataEdits
     summary.totals.listens7d += usage7d.listens
     summary.totals.deletedSongs7d = (summary.totals.deletedSongs7d ?? 0) + deletedSongs
+    summary.totals.uploadedSongs7d = (summary.totals.uploadedSongs7d ?? 0) + uploadedSongs
   }
 
   return summary

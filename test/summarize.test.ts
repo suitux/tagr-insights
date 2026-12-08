@@ -19,7 +19,7 @@ function report(overrides: Partial<InsightsReport> = {}): InsightsReport {
     os: { platform: 'linux', arch: 'x64', containerized: true, nodeVersion: '22.12.0' },
     library: { songs: 5000, musicFolders: 1, fileExtensions: { flac: 4000, mp3: 1000 } },
     users: { total: 1, listeners7d: 1 },
-    usage7d: { metadataEdits: 0, editedSongs: 0, listens: 10, deletedSongs: 0 },
+    usage7d: { metadataEdits: 0, editedSongs: 0, listens: 10, deletedSongs: 0, uploadedSongs: 0 },
     features: { smartPlaylists: 0, savedFilters: 0, sharedLinks: 0, scrobbleAccounts: {} },
     ...overrides
   }
@@ -44,6 +44,13 @@ describe('insightsReportSchema', () => {
     expect(parsed.usage7d.deletedSongs).toBe(0)
   })
 
+  it('defaults uploadedSongs to 0 for Tagr versions that predate uploads', () => {
+    const { usage7d, ...rest } = report()
+    const { uploadedSongs: _uploadedSongs, ...withoutUploads } = usage7d
+    const parsed = insightsReportSchema.parse({ ...rest, usage7d: withoutUploads })
+    expect(parsed.usage7d.uploadedSongs).toBe(0)
+  })
+
   it('rejects a report without a valid id', () => {
     expect(insightsReportSchema.safeParse({ ...report(), id: 'nope' }).success).toBe(false)
   })
@@ -63,7 +70,7 @@ describe('summarizeReports', () => {
         os: { platform: 'linux', arch: 'arm64', containerized: false, nodeVersion: '22' },
         library: { songs: 60_000, musicFolders: 2, fileExtensions: { FLAC: 60_000 } },
         users: { total: 3, listeners7d: 2 },
-        usage7d: { metadataEdits: 40, editedSongs: 12, listens: 0, deletedSongs: 7 },
+        usage7d: { metadataEdits: 40, editedSongs: 12, listens: 0, deletedSongs: 7, uploadedSongs: 12 },
         features: { smartPlaylists: 2, savedFilters: 1, sharedLinks: 0, scrobbleAccounts: { listenbrainz: 1 } }
       })
     ])
@@ -82,9 +89,17 @@ describe('summarizeReports', () => {
       scrobbling: 1,
       multiUser: 1,
       metadataEditing: 1,
-      trash: 1
+      trash: 1,
+      uploads: 1
     })
-    expect(summary.totals).toEqual({ songs: 65_000, users: 4, metadataEdits7d: 40, listens7d: 10, deletedSongs7d: 7 })
+    expect(summary.totals).toEqual({
+      songs: 65_000,
+      users: 4,
+      metadataEdits7d: 40,
+      listens7d: 10,
+      deletedSongs7d: 7,
+      uploadedSongs7d: 12
+    })
   })
 })
 
