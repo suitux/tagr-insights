@@ -19,8 +19,8 @@ function report(overrides: Partial<InsightsReport> = {}): InsightsReport {
     os: { platform: 'linux', arch: 'x64', containerized: true, nodeVersion: '22.12.0' },
     library: { songs: 5000, musicFolders: 1, fileExtensions: { flac: 4000, mp3: 1000 } },
     users: { total: 1, listeners7d: 1 },
-    usage7d: { metadataEdits: 0, editedSongs: 0, listens: 10 },
-    features: { smartPlaylists: 0, savedFilters: 0, sharedLinks: 0, scrobbleAccounts: {} },
+    usage7d: { metadataEdits: 0, editedSongs: 0, listens: 10, deletedSongs: 0, uploadedSongs: 0 },
+    features: { smartPlaylists: 0, savedFilters: 0, sharedLinks: 0, scrobbleAccounts: {}, transcoding: false },
     ...overrides
   }
 }
@@ -33,6 +33,29 @@ describe('insightsReportSchema', () => {
   it('accepts a report from Tagr and strips unknown keys', () => {
     const parsed = insightsReportSchema.parse({ ...report(), ip: '1.2.3.4' })
     expect(parsed).not.toHaveProperty('ip')
+  })
+
+  it('defaults deletedSongs to 0 for Tagr versions that predate the trash', () => {
+    const { usage7d, ...rest } = report()
+    const parsed = insightsReportSchema.parse({
+      ...rest,
+      usage7d: { metadataEdits: usage7d.metadataEdits, editedSongs: usage7d.editedSongs, listens: usage7d.listens }
+    })
+    expect(parsed.usage7d.deletedSongs).toBe(0)
+  })
+
+  it('defaults uploadedSongs to 0 for Tagr versions that predate uploads', () => {
+    const { usage7d, ...rest } = report()
+    const { uploadedSongs: _uploadedSongs, ...withoutUploads } = usage7d
+    const parsed = insightsReportSchema.parse({ ...rest, usage7d: withoutUploads })
+    expect(parsed.usage7d.uploadedSongs).toBe(0)
+  })
+
+  it('defaults transcoding to false for Tagr versions that predate it', () => {
+    const { features, ...rest } = report()
+    const { transcoding: _transcoding, ...withoutTranscoding } = features
+    const parsed = insightsReportSchema.parse({ ...rest, features: withoutTranscoding })
+    expect(parsed.features.transcoding).toBe(false)
   })
 
   it('rejects a report without a valid id', () => {
@@ -54,8 +77,14 @@ describe('summarizeReports', () => {
         os: { platform: 'linux', arch: 'arm64', containerized: false, nodeVersion: '22' },
         library: { songs: 60_000, musicFolders: 2, fileExtensions: { FLAC: 60_000 } },
         users: { total: 3, listeners7d: 2 },
-        usage7d: { metadataEdits: 40, editedSongs: 12, listens: 0 },
-        features: { smartPlaylists: 2, savedFilters: 1, sharedLinks: 0, scrobbleAccounts: { listenbrainz: 1 } }
+        usage7d: { metadataEdits: 40, editedSongs: 12, listens: 0, deletedSongs: 7, uploadedSongs: 12 },
+        features: {
+          smartPlaylists: 2,
+          savedFilters: 1,
+          sharedLinks: 0,
+          scrobbleAccounts: { listenbrainz: 1 },
+          transcoding: true
+        }
       })
     ])
 
@@ -72,9 +101,28 @@ describe('summarizeReports', () => {
       sharedLinks: 0,
       scrobbling: 1,
       multiUser: 1,
-      metadataEditing: 1
+      metadataEditing: 1,
+      trash: 1,
+      uploads: 1,
+      transcoding: 1
     })
-    expect(summary.totals).toEqual({ songs: 65_000, users: 4, metadataEdits7d: 40, listens7d: 10 })
+    expect(summary.totals).toEqual({
+      songs: 65_000,
+      users: 4,
+      metadataEdits7d: 40,
+      listens7d: 10,
+      deletedSongs7d: 7,
+      uploadedSongs7d: 12
+    })
+  })
+})
+
+describe('summarizeReports with stored reports', () => {
+  it('counts a report stored before transcoding existed as not using it', () => {
+    const stored = report()
+    delete (stored.features as Partial<InsightsReport['features']>).transcoding
+
+    expect(summarizeReports([stored]).features.transcoding).toBe(0)
   })
 })
 
