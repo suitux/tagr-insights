@@ -44,7 +44,9 @@ export const insightsReportSchema = z.object({
     smartPlaylists: count,
     savedFilters: count,
     sharedLinks: count,
-    scrobbleAccounts: countsByKey
+    scrobbleAccounts: countsByKey,
+    // Added with transcoding; Tagr versions without it don't send the field
+    transcoding: z.boolean().default(false)
   })
 })
 

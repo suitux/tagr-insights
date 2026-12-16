@@ -30,6 +30,8 @@ export interface DailySummary {
     trash?: number
     /** Absent from summaries stored before uploads existed */
     uploads?: number
+    /** Instances that served a transcoded stream in the last 7 days. Absent from summaries stored before transcoding existed */
+    transcoding?: number
   }
   totals: {
     songs: number
@@ -70,7 +72,7 @@ export function summarizeReports(reports: InsightsReport[]): DailySummary {
     containerized: { docker: 0, bare: 0 },
     librarySizes: Object.fromEntries(LIBRARY_BINS.map(bin => [bin.label, 0])),
     fileExtensions: {},
-    features: { smartPlaylists: 0, savedFilters: 0, sharedLinks: 0, scrobbling: 0, multiUser: 0, metadataEditing: 0, trash: 0, uploads: 0 },
+    features: { smartPlaylists: 0, savedFilters: 0, sharedLinks: 0, scrobbling: 0, multiUser: 0, metadataEditing: 0, trash: 0, uploads: 0, transcoding: 0 },
     totals: { songs: 0, users: 0, metadataEdits7d: 0, listens7d: 0, deletedSongs7d: 0, uploadedSongs7d: 0 }
   }
 
@@ -96,6 +98,7 @@ export function summarizeReports(reports: InsightsReport[]): DailySummary {
     if (deletedSongs > 0) summary.features.trash = (summary.features.trash ?? 0) + 1
     const uploadedSongs = usage7d.uploadedSongs ?? 0
     if (uploadedSongs > 0) summary.features.uploads = (summary.features.uploads ?? 0) + 1
+    if (features.transcoding === true) summary.features.transcoding = (summary.features.transcoding ?? 0) + 1
 
     summary.totals.songs += report.library.songs
     summary.totals.users += report.users.total
